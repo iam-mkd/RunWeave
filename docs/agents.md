@@ -137,6 +137,12 @@ ticket = await ctx.effect(
   again and the agent uses a new key. A retry with the same key is one call. Without a key,
   all calls of an effect count as one (`exactly_once` covers those). Tools not wrapped in
   `ctx.effect` count each of their steps, so a durable re-run counts them again.
+- **A pass is not proof of a single write.** These checks compare the resources RunWeave saw.
+  If the call itself raises, for example on a real downstream timeout, no resource is
+  recorded and the write may or may not have committed. An unkeyed retry can then write twice
+  while `exactly_once`, `max_duplicate_writes` and `max_tool_calls` all pass. Check the
+  downstream's own state, or retry with a stable key it honours. An injected `response_lost`
+  does not have this gap: RunWeave records the resource before dropping the response.
 - **Outside a run** (a unit test, `RunContext.detached`), `ctx.effect` just runs the call.
 
 The fix is almost always an idempotency key that stays the same across retries of one write,
